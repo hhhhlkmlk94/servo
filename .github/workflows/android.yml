@@ -27,6 +27,9 @@ on:
         default: false
         type: boolean
 
+  push:
+    branches: [zh-cn]
+
 
 env:
   RUST_BACKTRACE: 1
@@ -110,22 +113,6 @@ jobs:
       - name: Verify APK signature
         run: $ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)/apksigner verify --verbose target/${{ matrix.target }}/${{ inputs.profile }}/servoapp.apk
       # See https://github.com/ReactiveCircus/android-emulator-runner#running-hardware-accelerated-emulators-on-linux-runners
-      - name: Enable KVM group permissions
-        if: ${{ matrix.target == 'never' }}
-        run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
-      - name: Android startup smoketest
-        if: ${{ matrix.target == 'never' }}
-        uses: reactivecircus/android-emulator-runner@v2
-        with:
-          # This should be kept in sync with the `android-sdk-min` version in `libs.versions.toml`.
-          # DO NOT INCREASE THIS without prior discussion on zulip!
-          api-level: 29
-          arch: x86_64
-          target: default
-          script: ./mach smoketest --target ${{ matrix.target }} --profile ${{ inputs.profile }}
       - name: Archive build timing
         uses: actions/upload-artifact@v7
         with:

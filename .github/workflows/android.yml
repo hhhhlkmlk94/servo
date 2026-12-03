@@ -30,6 +30,9 @@ on:
   push:
     branches: [zh-cn]
 
+permissions:
+  contents: write
+
 
 env:
   RUST_BACKTRACE: 1
@@ -100,23 +103,23 @@ jobs:
           KEY_PASS: ${{ secrets.APK_SIGNING_KEY_PASS }}
         run: |
           test -n "$KEYSTORE_BASE64" && test -n "$STORE_PASS" && test -n "$KEY_ALIAS" && test -n "$KEY_PASS"
-      - name: Build (arch ${{ matrix.target }} profile ${{ inputs.profile }})
+      - name: Build (arch ${{ matrix.target }} profile ${{ inputs.profile || 'production' }})
         env:
           ANDROID_NDK_ROOT: ${{ steps.setup-ndk.outputs.ndk-path }}
           APK_SIGNING_KEY_STORE_PASS: ${{ secrets.APK_SIGNING_KEY_STORE_PASS }}
           APK_SIGNING_KEY_ALIAS: ${{ secrets.APK_SIGNING_KEY_ALIAS }}
           APK_SIGNING_KEY_PASS: ${{ secrets.APK_SIGNING_KEY_PASS }}
-          RUSTFLAGS: ${{ inputs.profile == 'checked-release' && '-D warnings' || '' }}
+          RUSTFLAGS: ${{ (inputs.profile || 'production') == 'checked-release' && '-D warnings' || '' }}
         run: |
-          ./mach build --use-crown --locked --target ${{ matrix.target }} --profile ${{ inputs.profile }}
+          ./mach build --use-crown --locked --target ${{ matrix.target }} --profile ${{ inputs.profile || 'production' }}
           mv target/cargo-timings target/cargo-timings-android-${{ matrix.target }}
       - name: Verify APK signature
-        run: $ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)/apksigner verify --verbose target/${{ matrix.target }}/${{ inputs.profile }}/servoapp.apk
+        run: $ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)/apksigner verify --verbose target/${{ matrix.target }}/${{ inputs.profile || 'production' }}/servoapp.apk
       # See https://github.com/ReactiveCircus/android-emulator-runner#running-hardware-accelerated-emulators-on-linux-runners
       - name: Archive build timing
         uses: actions/upload-artifact@v7
         with:
-          name: cargo-timings-android-${{ matrix.target }}-${{ inputs.profile }}
+          name: cargo-timings-android-${{ matrix.target }}-${{ inputs.profile || 'production' }}
           # Using a wildcard here ensures that the archive includes the path.
           path: target/cargo-timings-*
           if-no-files-found: error
@@ -124,16 +127,27 @@ jobs:
         uses: actions/upload-artifact@v7
         id: upload-apk
         with:
-          name: ${{ inputs.profile }}-binary-android-${{ matrix.target }}
-          path: target/${{ matrix.target }}/${{ inputs.profile }}/servoapp.apk
+          name: ${{ inputs.profile || 'production' }}-binary-android-${{ matrix.target }}
+          path: target/${{ matrix.target }}/${{ inputs.profile || 'production' }}/servoapp.apk
           if-no-files-found: error
       - name: Upload AAR artifact
         uses: actions/upload-artifact@v7
         id: upload-aar
         with:
-          name: ${{ inputs.profile }}-library-android-${{ matrix.target }}
-          path: target/${{ matrix.target }}/${{ inputs.profile }}/servoview.aar
+          name: ${{ inputs.profile || 'production' }}-library-android-${{ matrix.target }}
+          path: target/${{ matrix.target }}/${{ inputs.profile || 'production' }}/servoview.aar
           if-no-files-found: error
+      - name: Publish signed arm64 APK on zh-cn pushes
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APK: target/${{ matrix.target }}/${{ inputs.profile || 'production' }}/servoapp.apk
+          TAG: zh-cn-${{ github.sha }}
+        run: |
+          gh release create "$TAG" "$APK#Servo-zh-CN-arm64-v8a.apk" \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "Servo 简体中文 Android $TAG" \
+            --notes "自动构建的 arm64-v8a 简体中文 APK。源码提交：${GITHUB_SHA}"
       - name: Collect artifact IDs needed by the release workflow
         if: matrix.target == 'aarch64-linux-android'
         id: artifact_ids

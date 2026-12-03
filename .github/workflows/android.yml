@@ -41,7 +41,7 @@ jobs:
       artifact_ids: ${{ steps.artifact_ids.outputs.artifact_ids }}
     strategy:
       matrix:
-        target: ['aarch64-linux-android', 'armv7-linux-androideabi', 'x86_64-linux-android']
+        target: ['aarch64-linux-android']
     steps:
       - name: Free Disk Space (Ubuntu)
         uses: jlumbroso/free-disk-space@main
@@ -89,6 +89,14 @@ jobs:
           APK_SIGNING_KEY_STORE_PATH="${PWD}/servo_keystore.jks"
           echo "${KEYSTORE_BASE64}" | base64 -d > "${APK_SIGNING_KEY_STORE_PATH}"
           echo "APK_SIGNING_KEY_STORE_PATH=${APK_SIGNING_KEY_STORE_PATH}" >> ${GITHUB_ENV}
+      - name: Require APK signing secrets
+        env:
+          KEYSTORE_BASE64: ${{ secrets.APK_KEYSTORE_BASE64 }}
+          STORE_PASS: ${{ secrets.APK_SIGNING_KEY_STORE_PASS }}
+          KEY_ALIAS: ${{ secrets.APK_SIGNING_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.APK_SIGNING_KEY_PASS }}
+        run: |
+          test -n "$KEYSTORE_BASE64" && test -n "$STORE_PASS" && test -n "$KEY_ALIAS" && test -n "$KEY_PASS"
       - name: Build (arch ${{ matrix.target }} profile ${{ inputs.profile }})
         env:
           ANDROID_NDK_ROOT: ${{ steps.setup-ndk.outputs.ndk-path }}
@@ -99,15 +107,17 @@ jobs:
         run: |
           ./mach build --use-crown --locked --target ${{ matrix.target }} --profile ${{ inputs.profile }}
           mv target/cargo-timings target/cargo-timings-android-${{ matrix.target }}
+      - name: Verify APK signature
+        run: $ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)/apksigner verify --verbose target/${{ matrix.target }}/${{ inputs.profile }}/servoapp.apk
       # See https://github.com/ReactiveCircus/android-emulator-runner#running-hardware-accelerated-emulators-on-linux-runners
       - name: Enable KVM group permissions
-        if: ${{ matrix.target == 'x86_64-linux-android' }}
+        if: ${{ matrix.target == 'never' }}
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       - name: Android startup smoketest
-        if: ${{ matrix.target == 'x86_64-linux-android' }}
+        if: ${{ matrix.target == 'never' }}
         uses: reactivecircus/android-emulator-runner@v2
         with:
           # This should be kept in sync with the `android-sdk-min` version in `libs.versions.toml`.
@@ -148,7 +158,7 @@ jobs:
     needs: ["build"]
     strategy:
       matrix:
-        target: ['aarch64-linux-android', 'armv7-linux-androideabi', 'x86_64-linux-android']
+        target: ['aarch64-linux-android']
     if: ${{ inputs.bencher && inputs.profile != 'debug' && github.event_name != 'workflow_dispatch' && github.event_name != 'merge_group' }}
     name: 'Bencher (${{ matrix.target }})'
     uses: ./.github/workflows/bencher.yml

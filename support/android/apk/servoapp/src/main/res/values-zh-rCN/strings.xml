@@ -1,0 +1,22 @@
+<resources>
+  <string name="app_name">Servo</string>
+  <string name="back">返回</string>
+  <string name="history_back">后退</string>
+  <string name="history_forward">前进</string>
+  <string name="options">选项</string>
+  <string name="url_or_search">输入网址或搜索</string>
+  <string name="refresh">刷新</string>
+  <string name="cancel">取消</string>
+
+  <!-- Settings -->
+  <string name="settings_title">设置</string>
+  <string name="settings_experimental_title">实验性功能</string>
+  <string name="settings_experimental_summary">启用实验性的 Web 平台功能</string>
+
+  <!-- History -->
+  <string name="history_title">历史记录</string>
+  <string name="history_placeholder_title">历史记录</string>
+  <string name="history_placeholder_message">暂无浏览记录</string>
+  <string name="clear_history">清除历史记录</string>
+  <string name="history_today">今天</string>
+</resources>

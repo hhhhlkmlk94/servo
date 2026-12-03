@@ -175,7 +175,7 @@ class HistoryActivity : ComponentActivity() {
 
             val dayHeader =
                 if (currentCal.getTimeInMillis() == todayCal.getTimeInMillis()) {
-                    "Today"
+                    context.getString(R.string.history_today)
                 } else {
                     dayFormat.format(Date(entry.timestamp))
                 }
